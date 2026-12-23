@@ -223,6 +223,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   autoCallSeconds: 6,
   bogeyRule: 'friendly',
   markMode: 'guided',
+  highlightCalledOnTicket: false,
   hostPlays: true,
   voiceAnnouncements: true,
   showNicknames: true,

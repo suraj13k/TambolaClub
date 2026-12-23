@@ -37,6 +37,7 @@ export interface RoomSettings {
   autoCallSeconds: number; // 4, 6, 8, 10
   bogeyRule: BogeyRule;
   markMode: MarkMode;
+  highlightCalledOnTicket: boolean;
   hostPlays: boolean;
   voiceAnnouncements: boolean;
   showNicknames: boolean;

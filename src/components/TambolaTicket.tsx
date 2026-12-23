@@ -11,6 +11,7 @@ interface TambolaTicketProps {
   enabledPrizes: PrizeId[];
   claims: ClaimRecord[];
   markMode: MarkMode;
+  highlightCalledOnTicket: boolean;
   roundOver: boolean;
   onToggleCell: (ticketId: string, num: number) => void;
   onClaimPrize: (ticketId: string, prizeId: PrizeId) => void;
@@ -24,6 +25,7 @@ export const TambolaTicket: React.FC<TambolaTicketProps> = ({
   enabledPrizes,
   claims,
   markMode,
+  highlightCalledOnTicket,
   roundOver,
   onToggleCell,
   onClaimPrize,
@@ -103,7 +105,7 @@ export const TambolaTicket: React.FC<TambolaTicketProps> = ({
 
               const isMarked = markedNumbers.has(num);
               const isCalled = calledSet.has(num);
-              const isLatest = latestCalled === num;
+              const showHighlight = highlightCalledOnTicket && latestCalled === num && !isMarked;
               const canClick =
                 !ticket.bogey && !roundOver && (markMode === 'free' || isCalled || isMarked);
 
@@ -114,11 +116,11 @@ export const TambolaTicket: React.FC<TambolaTicketProps> = ({
                   disabled={!canClick}
                   onClick={() => onToggleCell(ticket.id, num)}
                   aria-pressed={isMarked}
-                  aria-label={`Number ${num}${isMarked ? ', stamped' : isCalled ? ', called' : ''}`}
+                  aria-label={`Number ${num}${isMarked ? ', stamped' : ''}`}
                   className={`relative min-h-[44px] sm:min-h-[52px] flex items-center justify-center font-mono-tabular text-base sm:text-lg font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D99B26] ${borderClasses} ${
                     isMarked
                       ? 'bg-[#FFFDF9] text-[#9E2A1C]'
-                      : isLatest
+                      : showHighlight
                         ? 'bg-[#FDF1CF] text-[#17202A]'
                         : 'bg-[#FFFDF9] text-[#17202A]'
                   } ${
@@ -129,8 +131,8 @@ export const TambolaTicket: React.FC<TambolaTicketProps> = ({
                 >
                   <span className="relative z-10">{num}</span>
 
-                  {/* Subtle corner mark when latest called number appears on ticket and isn't stamped yet */}
-                  {isLatest && !isMarked && (
+                  {/* Optional highlight ring when host enables Highlight Called on Ticket */}
+                  {showHighlight && (
                     <span
                       aria-hidden="true"
                       className="absolute inset-1 rounded-md border-2 border-[#D99B26] pointer-events-none"

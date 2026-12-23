@@ -838,6 +838,39 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   </div>
                 </div>
 
+                {/* Highlight Called on Ticket */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-[#C8D8CE]">
+                    Highlight Called on Ticket
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#061710] border border-white/10">
+                    <button
+                      type="button"
+                      disabled={!isHost}
+                      onClick={() => onUpdateSettings({ highlightCalledOnTicket: false })}
+                      className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                        !roomState.settings.highlightCalledOnTicket
+                          ? 'bg-[#D99B26] text-[#17120A]'
+                          : 'text-[#A9C2B5] hover:text-white'
+                      }`}
+                    >
+                      Off
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!isHost}
+                      onClick={() => onUpdateSettings({ highlightCalledOnTicket: true })}
+                      className={`py-1.5 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                        roomState.settings.highlightCalledOnTicket
+                          ? 'bg-[#D99B26] text-[#17120A]'
+                          : 'text-[#A9C2B5] hover:text-white'
+                      }`}
+                    >
+                      Highlight On
+                    </button>
+                  </div>
+                </div>
+
                 {/* Voice Announcements */}
                 <div className="space-y-2">
                   <div className="text-xs font-semibold text-[#C8D8CE]">

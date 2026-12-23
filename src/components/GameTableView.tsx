@@ -351,6 +351,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
                     enabledPrizes={roomState.settings.enabledPrizes}
                     claims={roomState.claims}
                     markMode={roomState.settings.markMode}
+                    highlightCalledOnTicket={roomState.settings.highlightCalledOnTicket}
                     roundOver={roomState.phase === 'ROUND_OVER'}
                     onToggleCell={onToggleCell}
                     onClaimPrize={onClaimPrize}
