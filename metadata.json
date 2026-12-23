@@ -1,0 +1,6 @@
+{
+  "name": "Tambola Club",
+  "description": "Peer-to-peer multiplayer Tambola (Housie) parlor game with live 1–90 caller board, authentic 3×9 tickets, shareable room links, and multi-game winner tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
