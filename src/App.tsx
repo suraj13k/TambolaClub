@@ -154,6 +154,19 @@ export default function App() {
     };
   }, [teardownPeers]);
 
+  // Unlock Web Audio & SpeechSynthesis on first user interaction (needed for joined players receiving async PeerJS calls)
+  useEffect(() => {
+    const unlockAudio = () => {
+      soundFX.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
+
   // Warn before unintentional browser close, tab close, or page refresh while in a room
   useEffect(() => {
     if (role === 'none' || !roomState) return;
@@ -531,6 +544,7 @@ export default function App() {
   // GUEST: Join Room
   const connectGuest = useCallback(
     (roomCode: string, playerName: string) => {
+      soundFX.unlock();
       teardownPeers();
       savePlayerName(playerName);
       setTitleError(null);
@@ -895,6 +909,9 @@ export default function App() {
     }
     teardownPeers();
     roomStateRef.current = null;
+    prevRoundNumRef.current = 0;
+    prevCalledCountRef.current = 0;
+    prevClaimCountRef.current = 0;
     setRoomState(null);
     setRole('none');
     setConnectionStatus('idle');

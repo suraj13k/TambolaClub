@@ -79,6 +79,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
     roomState.calledNumbers.length > 0
       ? roomState.calledNumbers[roomState.calledNumbers.length - 1]
       : null;
+  const lastFourCalled = roomState.calledNumbers.slice(-4).reverse();
 
   const copyInviteLink = async () => {
     const url = buildInviteUrl(roomState.roomCode);
@@ -329,7 +330,7 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
                 mobileTab === 'tickets' ? 'block' : 'hidden lg:block'
               }`}
             >
-              <div className="flex items-center justify-between px-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <h2 className="font-display text-lg font-bold text-[#FAF6EE]">
                   Your {myTickets.length === 1 ? 'Ticket' : `Tickets (${myTickets.length})`}
                 </h2>
@@ -338,6 +339,51 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
                     ? 'Tap called numbers to stamp'
                     : 'Tap any number to stamp · Verified on claim'}
                 </span>
+              </div>
+
+              {/* Last 4 Called Numbers Strip */}
+              <div
+                className="rounded-xl bg-[#0A2218]/95 border border-[#E2B14B]/22 px-4 py-2.5 flex items-center justify-between gap-3"
+                aria-label="Last 4 called numbers"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#C8D8CE]">Last 4 Called</div>
+                  <div className="text-[11px] text-[#8FA99C] truncate">
+                    {currentNumber !== null
+                      ? roomState.settings.showNicknames
+                        ? `Latest: ${TAMBOLA_CALLS[currentNumber]}`
+                        : `Latest: #${currentNumber}`
+                      : 'Waiting for host to draw'}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {[0, 1, 2, 3].map((slotIdx) => {
+                    const num = lastFourCalled[slotIdx];
+                    const isNewest = slotIdx === 0 && num !== undefined;
+                    return (
+                      <div
+                        key={slotIdx}
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-mono-tabular text-sm sm:text-base font-bold select-none ${
+                          isNewest
+                            ? 'bg-gradient-to-br from-[#F7DC94] via-[#DFA230] to-[#A66F14] text-[#1A1207] ring-2 ring-[#FCE6AC]/80 shadow-sm'
+                            : num !== undefined
+                              ? 'bg-[#174330] text-[#FAF6EE] border border-[#E2B14B]/40'
+                              : 'bg-[#061610] text-[#4E6C5E] border border-white/10'
+                        }`}
+                        title={
+                          num !== undefined
+                            ? slotIdx === 0
+                              ? `Latest called: ${num}`
+                              : `Called ${slotIdx + 1} ago: ${num}`
+                            : 'Not drawn yet'
+                        }
+                      >
+                        {num !== undefined ? num : '—'}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="space-y-4">
