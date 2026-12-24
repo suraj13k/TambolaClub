@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Users, Volume2, VolumeX, ArrowRight, Sparkles } from 'lucide-react';
+import { BookOpen, Users, Volume2, VolumeX, ArrowRight, Sparkles, RotateCcw } from 'lucide-react';
 import tableBackdrop from '../assets/images/tambola_table_backdrop_1798061529753.jpg';
+import { RoomState } from '../game/types';
 import { TambolaLogo } from './TambolaLogo';
 
 interface TitleScreenProps {
   initialName: string;
   initialJoinCode: string | null;
+  recoverableHostRoom: RoomState | null;
   connecting: boolean;
   errorMessage: string | null;
   muted: boolean;
@@ -13,11 +15,14 @@ interface TitleScreenProps {
   onOpenRules: () => void;
   onHostRoom: (hostName: string) => void;
   onJoinRoom: (roomCode: string, playerName: string) => void;
+  onResumeHostRoom: () => void;
+  onDismissRecoverable: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   initialName,
   initialJoinCode,
+  recoverableHostRoom,
   connecting,
   errorMessage,
   muted,
@@ -25,6 +30,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenRules,
   onHostRoom,
   onJoinRoom,
+  onResumeHostRoom,
+  onDismissRecoverable,
 }) => {
   const [mode, setMode] = useState<'host' | 'join'>(initialJoinCode ? 'join' : 'host');
   const [playerName, setPlayerName] = useState(initialName);
@@ -101,6 +108,38 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 series winners.
               </p>
             </div>
+
+            {/* Accidental Host Refresh Recovery Banner */}
+            {recoverableHostRoom && (
+              <div className="rounded-xl bg-[#123828]/95 border border-[#E2B14B]/45 p-4 max-w-md space-y-3 shadow-lg">
+                <div className="text-xs text-[#F6E4B8] leading-relaxed">
+                  Unfinished hosted room{' '}
+                  <strong className="font-mono-tabular text-white">
+                    {recoverableHostRoom.roomCode}
+                  </strong>{' '}
+                  found (Round {recoverableHostRoom.roundNumber} ·{' '}
+                  {recoverableHostRoom.calledNumbers.length}/90 called). Resume to let players
+                  reconnect without losing progress.
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onResumeHostRoom}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#D99B26] hover:bg-[#E7AD3E] text-[#17120A] font-semibold text-xs py-2 px-3.5 transition-colors whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Resume Hosting {recoverableHostRoom.roomCode}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDismissRecoverable}
+                    className="px-3 py-2 rounded-lg text-xs font-medium text-[#C8D8CE] hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Single-Elevation Room Entry Panel */}
             <div className="rounded-xl bg-[#0A2218]/92 border border-[#E2B14B]/25 p-5 sm:p-6 shadow-2xl max-w-md">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataConnection } from 'peerjs';
 import { GameTableView } from './components/GameTableView';
+import { LeaveConfirmModal } from './components/LeaveConfirmModal';
 import { LobbyView } from './components/LobbyView';
 import { RulesModal } from './components/RulesModal';
 import { TitleScreen } from './components/TitleScreen';
@@ -14,10 +15,13 @@ import {
 } from './game/peerSync';
 import { soundFX } from './game/sound';
 import {
+  clearHostSessionSnapshot,
   getOrCreatePlayerId,
   getSavedPlayerName,
+  loadHostSessionSnapshot,
   loadMarkedNumbers,
   loadSeriesHistory,
+  saveHostSessionSnapshot,
   saveMarkedNumbers,
   savePlayerName,
   saveSeriesHistory,
@@ -86,6 +90,10 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [winnersModalOpen, setWinnersModalOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [recoverableHostRoom, setRecoverableHostRoom] = useState<RoomState | null>(() =>
+    loadHostSessionSnapshot(),
+  );
   const [autoCountdown, setAutoCountdown] = useState<number | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<{
     kind: 'win' | 'bogey' | 'info';
@@ -122,6 +130,7 @@ export default function App() {
     roomStateRef.current = next;
     setRoomState(next);
     saveSeriesHistory(next.roomCode, next.seriesHistory);
+    saveHostSessionSnapshot(next);
     hostPeerRef.current?.broadcastState(next);
   }, []);
 
@@ -144,6 +153,17 @@ export default function App() {
       }
     };
   }, [teardownPeers]);
+
+  // Warn before unintentional browser close, tab close, or page refresh while in a room
+  useEffect(() => {
+    if (role === 'none' || !roomState) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [role, roomState]);
 
   // Restore saved local ticket marks whenever roomCode or roundNumber changes
   useEffect(() => {
@@ -412,45 +432,19 @@ export default function App() {
     [commitHostState, processClaimAsHost],
   );
 
-  // HOST: Create Room
-  const handleHostRoom = useCallback(
-    (hostName: string) => {
+  const startHostingWithState = useCallback(
+    (initialState: RoomState) => {
       teardownPeers();
-      savePlayerName(hostName);
       setTitleError(null);
-
-      const code = generateRoomCode();
-      const savedSeries = loadSeriesHistory(code);
-      const initialState: RoomState = {
-        roomCode: code,
-        hostId: localPlayerId,
-        hostName,
-        phase: 'LOBBY',
-        roundNumber: savedSeries.length + 1,
-        settings: { ...DEFAULT_ROOM_SETTINGS },
-        calledNumbers: [],
-        lastCalledAt: null,
-        players: [
-          {
-            id: localPlayerId,
-            name: hostName,
-            isHost: true,
-            connected: true,
-            tickets: [],
-            joinedAt: Date.now(),
-          },
-        ],
-        claims: [],
-        seriesHistory: savedSeries,
-        lastNotice: null,
-      };
+      setRecoverableHostRoom(null);
 
       roomStateRef.current = initialState;
       setRoomState(initialState);
       setRole('host');
-      setBrowserUrlRoom(code);
+      setBrowserUrlRoom(initialState.roomCode);
+      saveHostSessionSnapshot(initialState);
 
-      const hostPeer = new TambolaHostPeer(code, {
+      const hostPeer = new TambolaHostPeer(initialState.roomCode, {
         onReady: () => {
           setConnectionStatus('connected');
           setConnectionDetail('Room live');
@@ -476,8 +470,63 @@ export default function App() {
       hostPeerRef.current = hostPeer;
       hostPeer.start();
     },
-    [commitHostState, handleHostClientMessage, localPlayerId, teardownPeers],
+    [commitHostState, handleHostClientMessage, teardownPeers],
   );
+
+  // HOST: Create Room
+  const handleHostRoom = useCallback(
+    (hostName: string) => {
+      savePlayerName(hostName);
+      const code = generateRoomCode();
+      const savedSeries = loadSeriesHistory(code);
+      const initialState: RoomState = {
+        roomCode: code,
+        hostId: localPlayerId,
+        hostName,
+        phase: 'LOBBY',
+        roundNumber: savedSeries.length + 1,
+        settings: { ...DEFAULT_ROOM_SETTINGS },
+        calledNumbers: [],
+        lastCalledAt: null,
+        players: [
+          {
+            id: localPlayerId,
+            name: hostName,
+            isHost: true,
+            connected: true,
+            tickets: [],
+            joinedAt: Date.now(),
+          },
+        ],
+        claims: [],
+        seriesHistory: savedSeries,
+        lastNotice: null,
+      };
+      startHostingWithState(initialState);
+    },
+    [localPlayerId, startHostingWithState],
+  );
+
+  // HOST: Resume accidentally refreshed room
+  const handleResumeHostRoom = useCallback(() => {
+    if (!recoverableHostRoom) return;
+    const restored: RoomState = {
+      ...recoverableHostRoom,
+      players: recoverableHostRoom.players.map((p) =>
+        p.id === localPlayerId ? { ...p, connected: true } : { ...p, connected: false },
+      ),
+    };
+    startHostingWithState(restored);
+    showBanner(
+      'info',
+      `Resumed Room ${restored.roomCode}. Players can click Reconnect to rejoin with their tickets.`,
+    );
+  }, [localPlayerId, recoverableHostRoom, showBanner, startHostingWithState]);
+
+  const handleDismissRecoverable = useCallback(() => {
+    clearHostSessionSnapshot();
+    setRecoverableHostRoom(null);
+  }, []);
 
   // GUEST: Join Room
   const connectGuest = useCallback(
@@ -829,10 +878,18 @@ export default function App() {
     [localPlayerId, processClaimAsHost, role, roomState, showBanner],
   );
 
-  // Leave Room
-  const handleLeaveRoom = useCallback(() => {
+  // Request Leave Room (opens confirmation modal to avoid accidental exit)
+  const handleRequestLeaveRoom = useCallback(() => {
+    setLeaveConfirmOpen(true);
+  }, []);
+
+  // Confirmed Leave Room
+  const handleConfirmLeaveRoom = useCallback(() => {
+    setLeaveConfirmOpen(false);
     if (role === 'host') {
       hostPeerRef.current?.closeRoom('The host ended the session.');
+      clearHostSessionSnapshot();
+      setRecoverableHostRoom(null);
     } else if (role === 'guest') {
       guestPeerRef.current?.leave();
     }
@@ -874,7 +931,8 @@ export default function App() {
         role === 'host' &&
         roomState?.phase === 'PLAYING' &&
         !rulesOpen &&
-        !winnersModalOpen
+        !winnersModalOpen &&
+        !leaveConfirmOpen
       ) {
         e.preventDefault();
         handleDrawNumber();
@@ -882,7 +940,15 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleDrawNumber, handleToggleMute, role, roomState?.phase, rulesOpen, winnersModalOpen]);
+  }, [
+    handleDrawNumber,
+    handleToggleMute,
+    leaveConfirmOpen,
+    role,
+    roomState?.phase,
+    rulesOpen,
+    winnersModalOpen,
+  ]);
 
   // Convert markedMap arrays to Sets for Ticket rendering
   const markedByTicketSets = useMemo(() => {
@@ -893,12 +959,18 @@ export default function App() {
     return result;
   }, [markedMap]);
 
+  const otherConnectedCount = useMemo(() => {
+    if (!roomState) return 0;
+    return roomState.players.filter((p) => p.id !== localPlayerId && p.connected).length;
+  }, [localPlayerId, roomState]);
+
   return (
     <>
       {!roomState || role === 'none' ? (
         <TitleScreen
           initialName={getSavedPlayerName()}
           initialJoinCode={initialJoinCode}
+          recoverableHostRoom={recoverableHostRoom}
           connecting={connectionStatus === 'connecting'}
           errorMessage={titleError}
           muted={muted}
@@ -906,6 +978,8 @@ export default function App() {
           onOpenRules={() => setRulesOpen(true)}
           onHostRoom={handleHostRoom}
           onJoinRoom={connectGuest}
+          onResumeHostRoom={handleResumeHostRoom}
+          onDismissRecoverable={handleDismissRecoverable}
         />
       ) : roomState.phase === 'LOBBY' ? (
         <LobbyView
@@ -921,7 +995,7 @@ export default function App() {
           onUpdateSettings={handleUpdateSettings}
           onUpdatePlayerTickets={handleUpdatePlayerTickets}
           onStartRound={handleStartRound}
-          onLeaveRoom={handleLeaveRoom}
+          onLeaveRoom={handleRequestLeaveRoom}
           onReconnect={role === 'guest' ? handleReconnectGuest : undefined}
         />
       ) : (
@@ -945,7 +1019,7 @@ export default function App() {
           onReturnToLobby={handleReturnToLobby}
           onToggleCell={handleToggleCell}
           onClaimPrize={handleClaimPrize}
-          onLeaveRoom={handleLeaveRoom}
+          onLeaveRoom={handleRequestLeaveRoom}
           onReconnect={role === 'guest' ? handleReconnectGuest : undefined}
         />
       )}
@@ -953,15 +1027,25 @@ export default function App() {
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
 
       {roomState && (
-        <WinnersAndSeriesModal
-          open={winnersModalOpen}
-          roomState={roomState}
-          isHost={role === 'host'}
-          isRoundOverBanner={roomState.phase === 'ROUND_OVER'}
-          onClose={() => setWinnersModalOpen(false)}
-          onNextRound={handleNextRound}
-          onResetSeries={handleResetSeries}
-        />
+        <>
+          <WinnersAndSeriesModal
+            open={winnersModalOpen}
+            roomState={roomState}
+            isHost={role === 'host'}
+            isRoundOverBanner={roomState.phase === 'ROUND_OVER'}
+            onClose={() => setWinnersModalOpen(false)}
+            onNextRound={handleNextRound}
+            onResetSeries={handleResetSeries}
+          />
+          <LeaveConfirmModal
+            open={leaveConfirmOpen}
+            isHost={role === 'host'}
+            roomCode={roomState.roomCode}
+            otherConnectedCount={otherConnectedCount}
+            onStay={() => setLeaveConfirmOpen(false)}
+            onConfirmLeave={handleConfirmLeaveRoom}
+          />
+        </>
       )}
     </>
   );

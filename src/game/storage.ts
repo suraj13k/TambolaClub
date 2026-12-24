@@ -1,9 +1,10 @@
-import { RoundRecord } from './types';
+import { RoomState, RoundRecord } from './types';
 
 const PLAYER_ID_KEY = 'tambola_club_player_id';
 const PLAYER_NAME_KEY = 'tambola_club_player_name';
 const SERIES_PREFIX = 'tambola_club_series_';
 const MARKS_PREFIX = 'tambola_club_marks_';
+const HOST_SNAPSHOT_KEY = 'tambola_club_host_snapshot';
 
 export function getOrCreatePlayerId(): string {
   try {
@@ -75,5 +76,33 @@ export function saveMarkedNumbers(
     );
   } catch {
     // Ignore storage quota errors
+  }
+}
+
+export function saveHostSessionSnapshot(state: RoomState): void {
+  try {
+    sessionStorage.setItem(HOST_SNAPSHOT_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadHostSessionSnapshot(): RoomState | null {
+  try {
+    const raw = sessionStorage.getItem(HOST_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RoomState;
+    if (!parsed || typeof parsed !== 'object' || !parsed.roomCode) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearHostSessionSnapshot(): void {
+  try {
+    sessionStorage.removeItem(HOST_SNAPSHOT_KEY);
+  } catch {
+    // Ignore
   }
 }
