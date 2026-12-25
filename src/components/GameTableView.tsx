@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   LogOut,
+  QrCode,
   RefreshCw,
   Settings2,
   Trophy,
@@ -17,6 +18,7 @@ import { buildInviteUrl, ConnectionStatus } from '../game/peerSync';
 import { TAMBOLA_CALLS } from '../game/tambolaEngine';
 import { PrizeId, RoomState } from '../game/types';
 import { CallerBoard } from './CallerBoard';
+import { InviteQrModal } from './InviteQrModal';
 import { PrizesSidebar } from './PrizesSidebar';
 import { TambolaLogo } from './TambolaLogo';
 import { TambolaTicket } from './TambolaTicket';
@@ -70,7 +72,10 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
 }) => {
   const [mobileTab, setMobileTab] = useState<'tickets' | 'board' | 'prizes'>('tickets');
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [feltFailed, setFeltFailed] = useState(false);
+
+  const inviteUrl = buildInviteUrl(roomState.roomCode);
 
   const localPlayer = roomState.players.find((p) => p.id === localPlayerId);
   const myTickets = localPlayer?.tickets ?? [];
@@ -161,15 +166,26 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
           </button>
 
           {isHost && (
-            <button
-              type="button"
-              onClick={onReturnToLobby}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#D7E3DC] hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap"
-              title="Return to Lobby to change rules or prizes"
-            >
-              <Settings2 className="w-3.5 h-3.5 text-[#E2B14B]" />
-              <span>Lobby</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#D7E3DC] hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap"
+                title="Show room QR code for players to scan"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#E2B14B]" />
+                <span className="hidden sm:inline">QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={onReturnToLobby}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#D7E3DC] hover:text-white hover:bg-white/10 transition-colors whitespace-nowrap"
+                title="Return to Lobby to change rules or prizes"
+              >
+                <Settings2 className="w-3.5 h-3.5 text-[#E2B14B]" />
+                <span>Lobby</span>
+              </button>
+            </>
           )}
 
           <button
@@ -455,6 +471,13 @@ export const GameTableView: React.FC<GameTableViewProps> = ({
           </div>
         )}
       </main>
+
+      <InviteQrModal
+        open={qrModalOpen}
+        roomCode={roomState.roomCode}
+        inviteUrl={inviteUrl}
+        onClose={() => setQrModalOpen(false)}
+      />
     </div>
   );
 };

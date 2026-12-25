@@ -17,7 +17,9 @@ import {
   Minus,
   Plus,
   Scale,
+  Maximize2,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import feltTexture from '../assets/images/tambola_felt_texture_1798061530718.jpg';
 import {
   buildBalancedPrizePercentages,
@@ -32,6 +34,7 @@ import {
 } from '../game/tambolaEngine';
 import { buildInviteUrl, ConnectionStatus } from '../game/peerSync';
 import { PrizeId, RoomSettings, RoomState } from '../game/types';
+import { InviteQrModal } from './InviteQrModal';
 import { TambolaLogo } from './TambolaLogo';
 
 interface LobbyViewProps {
@@ -71,6 +74,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const [copiedType, setCopiedType] = useState<'link' | 'code' | null>(null);
   const [feltFailed, setFeltFailed] = useState(false);
+  const [qrExpanded, setQrExpanded] = useState(false);
 
   const inviteUrl = buildInviteUrl(roomState.roomCode);
   const connectedCount = roomState.players.filter((p) => p.connected).length;
@@ -301,6 +305,44 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </button>
               </div>
 
+              {isHost && (
+                <div className="flex flex-col sm:flex-row items-center gap-4 rounded-xl bg-[#071A12] border border-white/10 p-4">
+                  <button
+                    type="button"
+                    onClick={() => setQrExpanded(true)}
+                    className="group relative rounded-lg bg-white p-2.5 shadow-md shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B14B]"
+                    title="Click to enlarge QR code"
+                    aria-label="Enlarge room invite QR code"
+                  >
+                    <QRCodeSVG
+                      value={inviteUrl}
+                      size={132}
+                      bgColor="#FFFFFF"
+                      fgColor="#0A2218"
+                      level="M"
+                      includeMargin={false}
+                    />
+                  </button>
+                  <div className="space-y-2 text-center sm:text-left min-w-0">
+                    <div className="text-sm font-semibold text-[#FAF6EE]">
+                      Scan to Join Room
+                    </div>
+                    <p className="text-xs text-[#A9C2B5] leading-relaxed">
+                      Players can point their phone camera at this QR code to jump straight into
+                      Room <span className="font-mono-tabular text-[#F6D588]">{roomState.roomCode}</span>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setQrExpanded(true)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F6D588] hover:text-white transition-colors"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>Enlarge QR Code</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-lg bg-[#061710] border border-white/10 px-3.5 py-2.5 text-xs font-mono text-[#C8D8CE] truncate select-all">
                 {inviteUrl}
               </div>
@@ -333,6 +375,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </button>
               </div>
             </section>
+
+            <InviteQrModal
+              open={qrExpanded}
+              roomCode={roomState.roomCode}
+              inviteUrl={inviteUrl}
+              onClose={() => setQrExpanded(false)}
+            />
 
             {/* Players Roster with Per-Player Tickets & Buy-In */}
             <section className="rounded-xl bg-[#0B261B]/95 border border-white/12 p-5 sm:p-6 space-y-4">
